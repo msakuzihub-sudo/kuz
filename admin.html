@@ -16,6 +16,7 @@ input,select,button{font:inherit;border-radius:10px;border:1px solid #3a2f5c;bac
 <div class="g" id="st" style="margin-top:10px"></div><button class="hot" style="margin-top:10px" onclick="refreshNow(this)">↻ Refresh taarifa za sasa</button>
 <h3>⚙️ Kiwango cha ubadilishaji</h3><div style="display:flex;gap:8px;align-items:center"><input id="rt" type="number" style="width:140px"><button onclick="setRate()">Hifadhi</button><small>TSh kwa 1 USD</small></div>
 <h3>❤️ Ongeza likes</h3><div id="vl"></div>
+<h3>✍️ Maoni na ripoti</h3><div id="fb"></div>
 <h3>💳 Malipo yanayosubiri</h3><div id="pp"></div>
 <h3>🟢 Watumiaji walio live sasa</h3><div id="lv"></div>
 <h3>👥 Watumiaji wote</h3><div id="us"></div>
@@ -63,6 +64,7 @@ async function refreshNow(b){
  setTimeout(function(){b.textContent=old;b.disabled=false},1500)}
 async function draw(){
  videos();
+ sb.from('feedback').select('username,body').order('id',{ascending:false}).limit(30).then(function(r){$('fb').innerHTML=r.error?esc(r.error.message):r.data.map(function(m){return '<div class="r"><b>@'+esc(m.username)+'</b> '+esc(m.body)+'</div>'}).join('')});
  try{
   var now=Date.now(),
   R=await Promise.all([
