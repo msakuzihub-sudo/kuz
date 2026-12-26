@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="sw"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KUZ Admin</title>
+<style>
+:root{--bg:#0f0a1e;--p:#1d1535;--m:#b9b0d6;--hot:#ff3d71;--lime:#c6ff3d}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:#fff;font-family:system-ui,sans-serif;padding:14px;max-width:1000px;margin:auto}
+h1{color:var(--lime)}h3{margin:18px 0 8px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.c{background:var(--p);border-radius:12px;padding:12px}.c b{display:block;font-size:24px;color:var(--lime)}.c span,small{color:var(--m);font-size:12px}
+input,select,button{font:inherit;border-radius:10px;border:1px solid #3a2f5c;background:var(--p);color:#fff;padding:8px 12px}button{background:var(--lime);color:#111;border:0;font-weight:700;cursor:pointer}
+.r{background:var(--p);border-radius:10px;padding:8px 12px;margin-bottom:6px;font-size:13px;word-break:break-word;overflow:hidden}.r.f{border-left:4px solid var(--hot)}
+.on{color:var(--lime)}pre{white-space:pre-wrap;background:#000;padding:10px;border-radius:10px;font-size:12px;max-height:280px;overflow:auto}video{width:120px;border-radius:8px}
+.hot{background:var(--hot);color:#fff}.warn{background:#ffb020;color:#111}
+#gate{max-width:320px;margin:20vh auto;display:flex;flex-direction:column;gap:10px}#app{display:none}
+</style></head><body>
+<div id="gate"><h1>KUZ ADMIN</h1><input id="un" placeholder="Jina la admin" autocomplete="username"><input id="pw" type="password" placeholder="Nenosiri" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"><button onclick="login()">Ingia</button><small id="er" style="color:var(--hot)"></small></div>
+<div id="app"><div style="display:flex;justify-content:space-between;align-items:center"><h1>KUZ Admin</h1><button class="hot" onclick="logout()">Toka</button></div><small id="upd"></small>
+<div class="g" id="st" style="margin-top:10px"></div><button class="hot" style="margin-top:10px" onclick="refreshNow(this)">↻ Refresh taarifa za sasa</button>
+<h3>⚙️ Kiwango cha ubadilishaji</h3><div style="display:flex;gap:8px;align-items:center"><input id="rt" type="number" style="width:140px"><button onclick="setRate()">Hifadhi</button><small>TSh kwa 1 USD</small></div>
+<h3>❤️ Ongeza likes</h3><div id="vl"></div>
+<h3>👥 Ongeza followers</h3><input id="fu" placeholder="username"> <input id="fn" type="number" min="1" placeholder="idadi"> <button class="hot" onclick="addFollowers()">Ongeza</button>
+<h3>🎵 Ongeza wimbo</h3><input id="sgt" placeholder="Jina la wimbo"> <input id="sga" placeholder="Msanii"> <input id="sgf" type="file" accept="audio/*">
+<p><label><input type="checkbox" id="sgok"> Nina ruhusa ya kutumia wimbo huu</label></p><button class="hot" onclick="addSong(this)">Pakia wimbo</button>
+<h3>✍️ Maoni na ripoti</h3><div id="fb"></div>
+<h3>💳 Malipo yanayosubiri</h3><div id="pp"></div>
+<h3>🟢 Watumiaji walio live sasa</h3><div id="lv"></div>
+<h3>👥 Watumiaji wote</h3><div id="us"></div>
+<h3>📜 Matukio yanayoendelea</h3><div style="display:flex;gap:8px;margin-bottom:8px"><select id="fu" onchange="draw()"></select><select id="ft" onchange="draw()"><option value="">Aina zote</option><option>login</option><option>signup</option><option>login_failed</option><option>video_post</option><option>video_delete</option><option>comment</option><option>message</option><option>mention</option><option>like</option><option>gift_sent</option><option>payment_submit</option><option>live_start</option></select></div><div id="ev"></div>
+<h3>🗂 Historia ya kufuta akaunti</h3><div id="hs"></div>
+<h3>🧾 Ushahidi</h3><div id="evd"><small>Chagua mtumiaji kwenye orodha (kitufe cha “Ushahidi”).</small></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+<script src="kuz-config.js"></script>
+<script>
+var C=window.KUZ_CONFIG||{},sb=window.supabase&&C.url&&!/YOUR/.test(C.url+C.anon)?window.supabase.createClient(C.url,C.anon):null,
+ FL=/bomu|kuua|ua |dawa za kulevya|madawa|bangi|ponografia|ngono|utapeli|silaha|bomb|kill|drugs|porn|scam|weapon|child abuse/i,tm=null;
+function $(i){return document.getElementById(i)}
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function dt(t){return new Date(t).toLocaleString()}
+function email(u){return 'u'+Array.prototype.map.call(new TextEncoder().encode(u),function(b){return('0'+b.toString(16)).slice(-2)}).join('')+'@users.kuz-app.com'}
+function fail(e){alert('Hitilafu: '+((e&&e.message)||e))}
+async function rows(q){var r=await q;if(r.error)throw r.error;return r.data||[]}
+async function cnt(t,f){var q=sb.from(t).select('*',{count:'exact',head:true});if(f)q=f(q);var r=await q;return r.count||0}
+async function login(){
+ if(!sb){$('er').textContent='Jaza kuz-config.js kwanza';return}
+ var u=$('un').value.trim().toLowerCase(),r=await sb.auth.signInWithPassword({email:email(u),password:$('pw').value});
+ if(r.error){$('er').textContent='Jina au nenosiri si sahihi';return}
+ var a=await sb.rpc('am_i_admin');if(!a.data){await sb.auth.signOut();$('er').textContent='Akaunti hii si admin';return}
+ boot()}
+async function logout(){clearInterval(tm);await sb.auth.signOut();location.reload()}
+function boot(){$('gate').style.display='none';$('app').style.display='block';draw();tm=setInterval(draw,8000);
+ sb.channel('adm').on('postgres_changes',{event:'*',schema:'public',table:'payments'},draw).on('postgres_changes',{event:'*',schema:'public',table:'profiles'},draw).subscribe()}
+if(sb)sb.auth.getSession().then(async function(s){if(s.data.session){var a=await sb.rpc('am_i_admin');if(a.data)boot()}});
+
+async function addSong(b){
+ var f=$('sgf').files[0],t=$('sgt').value.trim(),a=$('sga').value.trim();
+ if(!f||!t||!a||!$('sgok').checked){alert('Jaza jina, msanii, faili na uweke tiki ya ruhusa');return}
+ b.disabled=true;
+ var path=Date.now()+'.'+(f.name.split('.').pop()||'mp3').toLowerCase();
+ var u=await sb.storage.from('songs').upload(path,f,{contentType:f.type||'audio/mpeg'});
+ var r=u.error?u:await sb.from('songs').insert({title:t,artist:a,path:path});
+ b.disabled=false;
+ if(r.error){alert('Imeshindikana: '+r.error.message);return}
+ $('sgt').value=$('sga').value=$('sgf').value='';$('sgok').checked=false;alert('✓ Wimbo umeongezwa')}
+async function addFollowers(){
+ var u=$('fu').value.trim().replace(/^@/,''),n=parseInt($('fn').value,10);if(!u||!(n>0))return;
+ var r=await sb.rpc('admin_add_followers',{p_user:u,p_n:n});
+ alert(r.error?'Imeshindikana: '+r.error.message:'✓ @'+u+' nyongeza ya followers: '+r.data);$('fn').value=''}
+async function videos(){
+ var v=await sb.from('videos').select('id,username,caption').order('created_at',{ascending:false}).limit(30),b=await sb.from('like_boosts').select('video_id,n');
+ if(v.error){$('vl').textContent=v.error.message;return}
+ var x={};(b.data||[]).forEach(function(r){x[r.video_id]=r.n});
+ $('vl').innerHTML=(b.error?'<small>Endesha SQL ya like_boosts kwanza.</small>':'')+v.data.map(function(m){return '<div class="r"><b>@'+esc(m.username)+'</b> '+esc(m.caption)+' <small>nyongeza: '+(x[m.id]||0)+'</small> <button style="float:right" data-id="'+esc(m.id)+'" onclick="boost(this)">+ Likes</button></div>'}).join('')}
+async function boost(btn){
+ var n=parseInt(prompt('Ongeza likes ngapi?','10'),10);if(!(n>0))return;
+ var r=await sb.rpc('admin_add_likes',{p_video:btn.dataset.id,p_n:n});
+ if(r.error){alert('Imeshindikana: '+r.error.message);return}
+ videos()}
+async function refreshNow(b){
+ var old=b.textContent;b.disabled=true;b.textContent='⏳ Inapakia…';
+ await draw();
+ var bad=$('upd').textContent.indexOf('Hitilafu')===0;
+ b.textContent=bad?'✕ Imeshindikana':'✓ Imesasishwa';
+ setTimeout(function(){b.textContent=old;b.disabled=false},1500)}
+async function draw(){
+ videos();
+ sb.from('feedback').select('username,body').order('id',{ascending:false}).limit(30).then(function(r){$('fb').innerHTML=r.error?esc(r.error.message):r.data.map(function(m){return '<div class="r"><b>@'+esc(m.username)+'</b> '+esc(m.body)+'</div>'}).join('')});
+ try{
+  var now=Date.now(),
+  R=await Promise.all([
+   rows(sb.from('profiles').select('id,username,verified,banned,created_at').order('created_at')),
+   rows(sb.from('live_presence').select('username,last_beat').gte('last_beat',new Date(now-30000).toISOString())),
+   rows(sb.from('payments').select('*').order('id',{ascending:false}).limit(300)),
+   rows(sb.from('admin_history').select('*').order('id',{ascending:false}).limit(30)),
+   rows(sb.from('archives').select('username,comments,msgs,videos,created_at').order('id',{ascending:false}).limit(20)),
+   rows(sb.rpc('admin_user_stats')),
+   sb.from('settings').select('rate').eq('id',1).maybeSingle(),
+   cnt('activity_log'),cnt('likes'),cnt('follows'),cnt('video_views'),cnt('comments'),cnt('videos')]),
+  P=R[0],lv=R[1],pay=R[2],hist=R[3],arch=R[4],ust={},rate=R[6].data?R[6].data.rate:'';
+  R[5].forEach(function(x){ust[x.username]=x});
+  var pend=pay.filter(function(x){return x.status==='pending'}).reverse(),done=pay.filter(function(x){return x.status!=='pending'}).slice(0,5),
+   rev=pay.filter(function(x){return x.status==='ok'&&x.type!=='cash'}).reduce(function(a,x){return a+Number(x.tsh)},0);
+  function cd(n,l){return '<div class="c"><b>'+n+'</b><span>'+l+'</span></div>'}
+  $('st').innerHTML=cd(P.length,'Watumiaji wote')+cd(lv.length,'Live sasa')+cd(R[7],'Matukio')+cd(R[8],'Likes')+cd(R[9],'Follow links')+cd(R[10],'Video views')+cd(R[11],'Maoni')+cd(R[12],'Video')+cd(pend.length,'Malipo yanasubiri')+cd('TSh '+rev.toLocaleString(),'Mapato yaliyothibitishwa');
+  if(document.activeElement!==$('rt'))$('rt').value=rate;
+  $('pp').innerHTML=(pend.map(function(x){return '<div class="r"><b>@'+esc(x.username)+'</b> · '+esc(x.emoji)+' '+esc(x.label)+' · TSh '+Number(x.tsh).toLocaleString()+' (≈ $'+esc(x.usd)+') · Ref: '+esc(x.ref)+' <small>'+dt(x.created_at)+'</small><div style="margin-top:6px"><button onclick="decide('+Number(x.id)+',true)">✓ Kubali</button> <button class="hot" onclick="decide('+Number(x.id)+',false)">✕ Kataa</button></div></div>'}).join('')||'<small>Hakuna malipo yanayosubiri.</small>')+
+   done.map(function(x){return '<div class="r"><small>'+(x.status==='ok'?'✓ Imekubaliwa':'✕ Imekataliwa')+' · @'+esc(x.username)+' · '+esc(x.label)+'</small></div>'}).join('');
+  $('hs').innerHTML=(hist.map(function(h){return '<div class="r">🗑 Akaunti @'+esc(h.username)+' imefutwa <small>'+dt(h.created_at)+'</small></div>'}).join('')||'<small>Hakuna historia.</small>')+
+   (arch.length?'<small>Nakala za ushahidi zilizohifadhiwa: '+arch.map(function(x){return '@'+esc(x.username)+' (maoni '+x.comments.length+', ujumbe '+x.msgs.length+', video '+x.videos.length+')'}).join(' · ')+'</small>':'');
+  $('upd').textContent='Imesasishwa '+new Date().toLocaleTimeString();
+  var liveSet={};lv.forEach(function(x){liveSet[x.username]=x.last_beat});
+  $('lv').innerHTML=lv.length?lv.map(function(x){return '<div class="r"><span class="on">●</span> @'+esc(x.username)+' <small>'+Math.round((now-Date.parse(x.last_beat))/1000)+'s iliyopita</small></div>'}).join(''):'<small>Hakuna aliye live sasa.</small>';
+  $('us').innerHTML=P.map(function(p){var s=ust[p.username],u=esc(p.username);
+   return '<div class="r"><b>@'+u+'</b> '+(p.verified?'✅ ':'')+(p.banned?'<span style="color:var(--hot)">⛔ imesimamishwa</span> ':'')+(liveSet[p.username]?'<span class="on">● live</span> ':'')+'<small>matukio '+(s?s.events:0)+' · mwisho '+(s&&s.last_event?dt(s.last_event):'-')+'</small>'+
+   ' <button class="hot" style="float:right;margin-left:6px" data-u="'+u+'" data-id="'+esc(p.id)+'" onclick="del(this)">Futa</button>'+
+   '<button class="'+(p.banned?'':'warn')+'" style="float:right;margin-left:6px" data-u="'+u+'" data-b="'+(p.banned?1:0)+'" onclick="toggleBan(this)">'+(p.banned?'Fungua':'Fungia')+'</button>'+
+   '<button style="float:right" data-u="'+u+'" data-id="'+esc(p.id)+'" onclick="ev(this)">Ushahidi</button></div>'}).join('')||'<small>Hakuna.</small>';
+  var fu=$('fu'),cur=fu.value;fu.innerHTML='<option value="">Watumiaji wote</option>'+P.map(function(p){return p.username}).concat(['guest']).map(function(u){return '<option>'+esc(u)+'</option>'}).join('');fu.value=cur;
+  var q=sb.from('activity_log').select('username,type,detail,created_at').order('id',{ascending:false}).limit(80);
+  if(fu.value)q=q.eq('username',fu.value);if($('ft').value)q=q.eq('type',$('ft').value);
+  var L=await rows(q);
+  $('ev').innerHTML=L.map(function(e){var fl=FL.test(e.detail);return '<div class="r'+(fl?' f':'')+'">'+(fl?'🚩 ':'')+'<b>@'+esc(e.username)+'</b> · '+esc(e.type)+' · '+esc(e.detail)+' <small>'+dt(e.created_at)+'</small></div>'}).join('')||'<small>Hakuna matukio.</small>'
+ }catch(e){$('upd').textContent='Hitilafu: '+((e&&e.message)||e)}}
+
+async function decide(id,ok){var r=await sb.rpc('admin_decide_payment',{p_id:id,p_ok:ok});if(r.error)return fail(r.error);draw()}
+async function setRate(){var n=parseInt($('rt').value,10);if(!(n>500))return alert('Kiwango si sahihi');var r=await sb.rpc('admin_set_rate',{p_rate:n});if(r.error)return fail(r.error);alert('Imehifadhiwa');draw()}
+async function toggleBan(b){var u=b.dataset.u,ban=b.dataset.b!=='1';if(!confirm((ban?'Simamisha':'Ruhusu tena')+' akaunti @'+u+'?'))return;
+ var r=await sb.rpc('admin_set_banned',{p_username:u,p_banned:ban});if(r.error)return fail(r.error);draw()}
+async function del(b){var u=b.dataset.u,id=b.dataset.id;
+ if(!confirm('Futa akaunti @'+u+' na taarifa zake zote? Pakua ushahidi kwanza. Historia itabaki.'))return;
+ try{
+  var V=await rows(sb.from('videos').select('storage_path').eq('username',u));
+  if(V.length)await sb.storage.from('videos').remove(V.map(function(v){return v.storage_path}));
+  var A=await sb.storage.from('avatars').list(id);
+  if(A.data&&A.data.length)await sb.storage.from('avatars').remove(A.data.map(function(f){return id+'/'+f.name}));
+  var r=await sb.rpc('admin_delete_user',{p_username:u});if(r.error)throw r.error;draw()
+ }catch(e){fail(e)}}
+
+async function ev(b){var u=b.dataset.u;
+ try{
+  var L=await rows(sb.from('activity_log').select('type,detail,device,created_at').eq('username',u).order('id').limit(5000)),
+   CM=await rows(sb.from('comments').select('video_id,body').eq('username',u).order('id')),
+   MS=await rows(sb.from('messages').select('receiver,body,kind,created_at').eq('sender',u).order('id')),
+   VD=await rows(sb.from('videos').select('id,caption,storage_path,size_bytes,created_at').eq('username',u).order('created_at')),
+   o='KUZ — RIPOTI YA USHAHIDI\nMtumiaji: @'+u+'\nImetengenezwa: '+new Date().toISOString()+'\n\n== MATUKIO ==\n';
+  L.forEach(function(e){o+=new Date(e.created_at).toISOString()+' | '+e.type+' | '+e.detail+' | '+(e.device||'')+(FL.test(e.detail)?' | 🚩 INASHUKIWA':'')+'\n'});
+  o+='\n== MAONI ==\n';CM.forEach(function(c){o+='video '+c.video_id+': '+c.body+'\n'});
+  o+='\n== UJUMBE ALIOTUMA ==\n';MS.forEach(function(m){o+=new Date(m.created_at).toISOString()+' kwa '+m.receiver+': '+m.body+'\n'});
+  o+='\n== VIDEO ==\n';VD.forEach(function(v){o+=v.id+' | '+new Date(v.created_at).toISOString()+' | '+v.caption+' | '+Math.round((v.size_bytes||0)/1024)+'KB\n'});
+  var h='n/a';try{var d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(o));h=Array.from(new Uint8Array(d)).map(function(x){return x.toString(16).padStart(2,'0')}).join('')}catch(e){}
+  o+='\nSHA-256: '+h+'\n';window._t=o;window._u=u;
+  $('evd').innerHTML='<div class="r"><b>@'+esc(u)+'</b></div><pre>'+esc(o)+'</pre><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button onclick="dl()">⬇ Pakua ripoti</button><button onclick="navigator.clipboard.writeText(window._t)">Nakili</button><button onclick="mail()">✉ Tuma kwa mamlaka</button></div>'+
+   VD.map(function(v){var url=sb.storage.from('videos').getPublicUrl(v.storage_path).data.publicUrl;return '<div class="r"><video src="'+esc(url)+'" controls preload="none"></video><br>'+esc(v.caption)+' <a style="color:var(--lime)" target="_blank" rel="noopener" href="'+esc(url)+'">fungua/pakua</a></div>'}).join('');
+  $('evd').scrollIntoView()
+ }catch(e){fail(e)}}
+function dl(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([window._t],{type:'text/plain'}));a.download='ushahidi_'+window._u+'.txt';a.click()}
+function mail(){var to=prompt('Barua pepe ya mamlaka/polisi:');if(to)location.href='mailto:'+to+'?subject='+encodeURIComponent('Ushahidi KUZ: @'+window._u)+'&body='+encodeURIComponent(window._t.slice(0,1800)+'\n\n(Ripoti kamili imeambatishwa)')}
+</script></body></html>
